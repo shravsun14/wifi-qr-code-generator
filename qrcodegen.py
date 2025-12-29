@@ -1,43 +1,49 @@
 import qrcode
+import time
+from colorama import init, Fore, Back, Style
 
-# WPA Check
-def check_wpa(wpa_input):
-    global wpa_types
-    wpa_types = ['WPA', 'WEP', 'NOPASS']
-    global wpa_check
-    wpa_check = wpa_input.upper()
-    global pwd
-    if wpa_check not in wpa_types and wpa_check != '':
-        wpa_input = str(input('Please enter a valid security type (WPA, WEP, or nopass for no security.\nIf you are not sure, leave it blank and WPA will be used: '))
-        check_wpa(wpa_input)
-    elif wpa_check == '':
-        wpa_check = str('WPA')
-    elif wpa_check == 'NOPASS':
+init(autoreset=True)
+
+debug_mode = (input('Enable debug mode? (y/n): ')).lower()
+if debug_mode == 'y' or debug_mode == 'yes':
+    debug_mode = True
+
+def collect_details():
+    security_types = ['WPA', 'WEP', 'NOPASS']
+    print(Fore.RESET)
+    while True:
+        wpa_input = input('Enter the security type (WPA, WEP or nopass).\nWPA2 and WPA3 can be typed as WPA.\nIf left empty, the default of WPA will be used: ')
+        if wpa_input == '':
+            wpa_final = 'WPA'
+            break
+        wpa_check = wpa_input.upper()
+        if wpa_check in security_types:
+            wpa_final = wpa_check
+            break
+        else:
+            print(Fore.RED + wpa_input, 'is not a valid security type, please try again.')
+    if wpa_final == 'NOPASS':
         pwd = ''
+        wpa_final = 'nopass'
     else:
-        pwd = str(input('Enter the password for which you would like to generate the QR Code for: '))
-    return pwd
+        pwd = input('Enter the password: ')
+    return wpa_final, pwd
 
-ssid = str(input('Enter the SSID for which you would like to generate the QR Code for: '))
-wpa_input = str(input('If you know, enter the security level of the Wi-Fi Network (WPA, WEP, or nopass for no security). If not, the default setting (WPA) will be used. '))
-check_wpa(wpa_input) # Pwd is also asked inside the function if needed
+ssid = input('Enter the Wi-Fi name/SSID: ')
 
-if wpa_check == 'NOPASS':
-    wpa_check = 'nopass'
+wpa_final, pwd = collect_details()
 
-qr_data = ('WIFI:T:' + wpa_check + ';S:' + ssid + ';P:' + pwd + ';;')
+qr_data = ('WIFI:T:' + wpa_final + ';S:' + ssid + ';P:' + pwd + ';;')
 
-print(qr_data) # Debug
+if debug_mode == True:
+    print(qr_data)
 
 qr = qrcode.QRCode(version=1, box_size=10, border=5)
 
-# 2. Add the data (The secret string)
 qr.add_data(qr_data)
 qr.make(fit=True)
 
-# 3. Create an image from the QR code
-img = qr.make_image(fill_color="black", back_color="white")
+img = qr.make_image(fill_color='black', back_color='white')
 
-# 4. Save the image to your computer
-
-img.save("my_image.png")
+img.save('my_image.png')
+print(Fore.GREEN + 'Success! Saved as my_image.png')
