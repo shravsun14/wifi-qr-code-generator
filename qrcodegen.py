@@ -1,49 +1,53 @@
+"""Generate a QR image that can share a Wi-Fi network with a phone."""
+
+from getpass import getpass
+import re
+
 import qrcode
-import time
-from colorama import init, Fore, Back, Style
+from colorama import Fore, init
 
-init(autoreset=True)
+OUTPUT_FILE = "my_image.png"
+SECURITY_TYPES = {"WPA": "WPA", "WEP": "WEP", "NOPASS": "nopass"}
 
-debug_mode = (input('Enable debug mode? (y/n): ')).lower()
-if debug_mode == 'y' or debug_mode == 'yes':
-    debug_mode = True
 
-def collect_details():
-    security_types = ['WPA', 'WEP', 'NOPASS']
-    print(Fore.RESET)
+def escape_wifi_value(value: str) -> str:
+    """Escape characters reserved by the Wi-Fi QR payload format."""
+    return re.sub(r"([\\;,:])", r"\\\1", value)
+
+
+def collect_details() -> tuple[str, str]:
     while True:
-        wpa_input = input('Enter the security type (WPA, WEP or nopass).\nWPA2 and WPA3 can be typed as WPA.\nIf left empty, the default of WPA will be used: ')
-        if wpa_input == '':
-            wpa_final = 'WPA'
+        choice = input("Security (WPA, WEP, or nopass; Enter for WPA): ").strip().upper() or "WPA"
+        if choice in SECURITY_TYPES:
             break
-        wpa_check = wpa_input.upper()
-        if wpa_check in security_types:
-            wpa_final = wpa_check
-            break
-        else:
-            print(Fore.RED + wpa_input, 'is not a valid security type, please try again.')
-    if wpa_final == 'NOPASS':
-        pwd = ''
-        wpa_final = 'nopass'
-    else:
-        pwd = input('Enter the password: ')
-    return wpa_final, pwd
+        print(Fore.RED + "Choose WPA, WEP, or nopass.")
 
-ssid = input('Enter the Wi-Fi name/SSID: ')
+    security = SECURITY_TYPES[choice]
+    password = "" if security == "nopass" else getpass("Wi-Fi password (input is hidden): ")
+    return security, password
 
-wpa_final, pwd = collect_details()
 
-qr_data = ('WIFI:T:' + wpa_final + ';S:' + ssid + ';P:' + pwd + ';;')
+def main() -> None:
+    init(autoreset=True)
+    ssid = input("Wi-Fi name (SSID): ")
+    if not ssid:
+        raise SystemExit("The Wi-Fi name cannot be empty.")
 
-if debug_mode == True:
-    print(qr_data)
+    security, password = collect_details()
+    payload = (
+        f"WIFI:T:{security};S:{escape_wifi_value(ssid)};"
+        f"P:{escape_wifi_value(password)};;"
+    )
+    debug = input("Show a redacted payload summary? (y/N): ").strip().lower() in {"y", "yes"}
+    if debug:
+        print(f"Network: {ssid}\nSecurity: {security}\nPassword: [hidden]")
 
-qr = qrcode.QRCode(version=1, box_size=10, border=5)
+    qr = qrcode.QRCode(version=1, box_size=10, border=5)
+    qr.add_data(payload)
+    qr.make(fit=True)
+    qr.make_image(fill_color="black", back_color="white").save(OUTPUT_FILE)
+    print(Fore.GREEN + f"QR image saved as {OUTPUT_FILE}. Treat it like a Wi-Fi password.")
 
-qr.add_data(qr_data)
-qr.make(fit=True)
 
-img = qr.make_image(fill_color='black', back_color='white')
-
-img.save('my_image.png')
-print(Fore.GREEN + 'Success! Saved as my_image.png')
+if __name__ == "__main__":
+    main()
